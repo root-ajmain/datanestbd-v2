@@ -1,23 +1,19 @@
 import { getPageContent, getPageMetadata } from '@/lib/page-metadata';
-import React from 'react';
+import React, { Suspense } from 'react';
 import { Mail, MapPin, ShieldCheck, ExternalLink, MessageSquare, Video, ArrowRight, Phone } from 'lucide-react';
 import { siteConfig } from '@/content/site';
 import { AppShell } from '@/components/shell/AppShell';
 import { LeadForm } from '@/components/forms/LeadForm';
+import { ContactLeadForm } from '@/components/forms/ContactLeadForm';
 import { Reveal } from '@/components/design-system/Reveal';
 import { WhatsAppLink } from '@/components/analytics/WhatsAppLink';
 
 const pageContent = getPageContent('/contact');
 export const metadata = getPageMetadata('/contact');
 
-interface ContactPageProps {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}
-
-export default async function ContactPage({ searchParams }: ContactPageProps) {
-  const params = await searchParams;
-  const service = typeof params.service === 'string' ? params.service : undefined;
-  const plan = typeof params.plan === 'string' ? params.plan : undefined;
+// The form reads ?service= and ?plan= in the browser (ContactLeadForm), so this
+// page stays static: it prerenders, and works in the Hostinger static export.
+export default function ContactPage() {
   const directWhatsAppUrl = `${siteConfig.contact.whatsappUrl}?text=${encodeURIComponent(
     'Hello DataNest BD, I would like to schedule an online consultation via Google Meet or Zoom.'
   )}`;
@@ -125,12 +121,9 @@ export default async function ContactPage({ searchParams }: ContactPageProps) {
 
         {/* Lead Form */}
         <section className="contact-form">
-          <LeadForm
-            initialServiceId={service || 'whatsapp-starter'}
-            initialPlanId={plan}
-            title="Submit an inquiry"
-            subtitle="Save your inquiry below, then continue in WhatsApp to review and send your prepared message."
-          />
+          <Suspense fallback={<LeadForm title="Send us an inquiry" subtitle="Pick what you need, add your name and WhatsApp number, and we’ll take it from there." />}>
+            <ContactLeadForm />
+          </Suspense>
         </section>
       </div>
     </AppShell>

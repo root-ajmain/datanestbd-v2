@@ -14,11 +14,14 @@ import { SubpageHeaderBar } from '../components/shell/SubpageHeaderBar';
 
 const originalFetch = globalThis.fetch;
 afterEach(() => { cleanup(); globalThis.fetch = originalFetch; localStorage.clear(); document.body.style.overflow = ''; });
-const submit = () => fireEvent.submit(screen.getByRole('button', { name: 'Save inquiry & continue' }).closest('form')!);
+const submitButton = () => screen.getByRole('button', { name: /Send inquiry/ });
+const submit = () => fireEvent.submit(submitButton().closest('form')!);
+const nameField = () => screen.getByLabelText(/Your name/) as HTMLInputElement;
+const phoneField = () => screen.getByLabelText(/WhatsApp number/) as HTMLInputElement;
+const saved = /Your inquiry is saved/;
 function fill(name = 'Test Business') {
-  fireEvent.change(screen.getByLabelText('Your name or business name *'), { target: { value: name } });
-  fireEvent.change(screen.getByLabelText('WhatsApp number *'), { target: { value: '+8801700000000' } });
-  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.change(nameField(), { target: { value: name } });
+  fireEvent.change(phoneField(), { target: { value: '+8801700000000' } });
 }
 
 test('invalid fields are labelled, announced and focused without sending a request', async () => {
@@ -26,8 +29,8 @@ test('invalid fields are labelled, announced and focused without sending a reque
   globalThis.fetch = async () => { calls++; throw new Error('Should not submit'); };
   render(<LeadForm />);
   submit();
-  assert.match(screen.getByRole('alert').textContent!, /highlighted fields/);
-  const name = screen.getByLabelText('Your name or business name *');
+  assert.match(screen.getByRole('alert').textContent!, /name and WhatsApp number/);
+  const name = nameField();
   await waitFor(() => assert.equal(document.activeElement, name));
   assert.equal(name.getAttribute('aria-invalid'), 'true');
   assert.equal(calls, 0);
@@ -41,14 +44,14 @@ test('successful inquiries have an explicit WhatsApp handoff and a fresh key for
   };
   render(<LeadForm />);
   fill(); submit();
-  await screen.findByRole('heading', { name: 'Your inquiry has been saved' });
-  const link = screen.getByRole('link', { name: /Continue in WhatsApp/ });
+  await screen.findByRole('heading', { name: saved });
+  const link = screen.getByRole('link', { name: /Open WhatsApp/ });
   assert.match(link.getAttribute('href')!, /wa\.me/);
   assert.match(decodeURIComponent(link.getAttribute('href')!), /Test Business/);
-  fireEvent.click(screen.getByRole('button', { name: 'Submit another inquiry' }));
-  assert.equal((screen.getByLabelText('Your name or business name *') as HTMLInputElement).value, '');
+  fireEvent.click(screen.getByRole('button', { name: 'Send another inquiry' }));
+  assert.equal(nameField().value, '');
   fill('Second Business'); submit();
-  await screen.findByRole('heading', { name: 'Your inquiry has been saved' });
+  await screen.findByRole('heading', { name: saved });
   assert.equal(bodies.length, 2);
   assert.notEqual(bodies[0].idempotencyKey, bodies[1].idempotencyKey);
   assert.equal(bodies[1].name, 'Second Business');
@@ -59,10 +62,10 @@ for (const status of [400, 429, 500]) {
     globalThis.fetch = async () => new Response(JSON.stringify({ error: 'Failed', ...(status === 400 ? { fieldErrors: { contactValue: ['Check your WhatsApp number.'] } } : {}) }), { status });
     render(<LeadForm />); fill(); submit();
     await screen.findByRole('alert');
-    assert.equal(screen.queryByRole('heading', { name: 'Your inquiry has been saved' }), null);
-    assert.equal((screen.getByLabelText('Your name or business name *') as HTMLInputElement).value, 'Test Business');
-    assert.ok(screen.getByRole('link', { name: /Continue directly in WhatsApp/ }));
-    if (status === 400) assert.equal(screen.getByLabelText('WhatsApp number *').getAttribute('aria-invalid'), 'true');
+    assert.equal(screen.queryByRole('heading', { name: saved }), null);
+    assert.equal(nameField().value, 'Test Business');
+    assert.ok(screen.getByRole('link', { name: /Send it on WhatsApp instead/ }));
+    if (status === 400) assert.equal(phoneField().getAttribute('aria-invalid'), 'true');
   });
 }
 
@@ -75,7 +78,7 @@ test('network failures can be retried with the same key, preventing duplicate sa
   };
   render(<LeadForm />); fill(); submit();
   await screen.findByRole('alert'); submit();
-  await screen.findByRole('heading', { name: 'Your inquiry has been saved' });
+  await screen.findByRole('heading', { name: saved });
   assert.equal(keys.length, 2);
   assert.equal(keys[0], keys[1]);
 });
@@ -85,7 +88,7 @@ test('double submission sends only one request', async () => {
   let resolve!: (response: Response) => void;
   globalThis.fetch = () => { calls++; return new Promise<Response>((done) => { resolve = done; }); };
   render(<LeadForm />); fill();
-  const form = screen.getByRole('button', { name: 'Save inquiry & continue' }).closest('form')!;
+  const form = submitButton().closest('form')!;
   fireEvent.submit(form); fireEvent.submit(form);
   assert.equal(calls, 1);
   await act(async () => resolve(new Response(JSON.stringify({ success: true }))));
@@ -127,7 +130,7 @@ test('server hydration restores saved preferences and responds to cross-tab chan
 test('global navbar marks the current page and links Contact to the contact route', () => {
   render(<PathnameContext.Provider value="/pricing"><ThemeProvider><GlobalNavbar /></ThemeProvider></PathnameContext.Provider>);
   assert.equal(
-    screen.getByRole('link', { name: /WhatsApp Business API & Pricing/ }).getAttribute('aria-current'),
+    screen.getByRole('link', { name: /WhatsApp API Pricing/ }).getAttribute('aria-current'),
     'page'
   );
   assert.equal(screen.getByRole('link', { name: 'Contact' }).getAttribute('href'), '/contact');
@@ -137,4 +140,35 @@ test('bottom navigation marks nested service routes and home links have a predic
   render(<PathnameContext.Provider value="/services/web-development"><MobileBottomTabs /><SubpageHeaderBar /></PathnameContext.Provider>);
   assert.equal(screen.getByRole('link', { name: 'Services' }).getAttribute('aria-current'), 'page');
   assert.equal(screen.getByRole('link', { name: 'Back to home' }).getAttribute('href'), '/');
+});
+
+test('service and plan dropdowns work by keyboard and send the chosen plan', async () => {
+  const bodies: Array<Record<string, string>> = [];
+  globalThis.fetch = async (_url, options) => {
+    bodies.push(JSON.parse(options!.body as string));
+    return new Response(JSON.stringify({ success: true }), { status: 201 });
+  };
+  render(<LeadForm initialServiceId="whatsapp-growth" />);
+  const [service, plan] = screen.getAllByRole('combobox');
+  assert.match(service.textContent!, /WhatsApp Business API/);
+  assert.match(plan.textContent!, /Growth/);
+  fireEvent.keyDown(plan, { key: 'ArrowDown' });
+  assert.equal(plan.getAttribute('aria-expanded'), 'true');
+  fireEvent.keyDown(plan, { key: 'ArrowDown' });
+  fireEvent.keyDown(plan, { key: 'Enter' });
+  assert.equal(plan.getAttribute('aria-expanded'), 'false');
+  assert.match(plan.textContent!, /Elite/);
+  fill(); submit();
+  await screen.findByRole('heading', { name: saved });
+  assert.equal(bodies[0].serviceId, 'whatsapp-api');
+  assert.equal(bodies[0].planId, 'elite');
+  assert.equal(bodies[0].inquiryAcknowledged as unknown, true);
+});
+
+test('choosing a non-WhatsApp service hides the plan dropdown', () => {
+  render(<LeadForm />);
+  const service = screen.getAllByRole('combobox')[0];
+  fireEvent.click(service);
+  fireEvent.click(screen.getByRole('option', { name: /Website or web app/ }));
+  assert.equal(screen.queryByText('Which plan are you interested in?'), null);
 });

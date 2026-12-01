@@ -31,7 +31,7 @@ export default function ServicesPage() {
         </section>
 
         {/* One word, four services, one message */}
-        <section className="kinetic-reel-section glass-card overflow-hidden rounded-3xl p-2 sm:p-4">
+        <section className="kinetic-reel-section service-map-card p-2 sm:p-4">
           <div style={{ aspectRatio: '16 / 9' }}>
             <KineticServicesReel className="h-full w-full" />
           </div>

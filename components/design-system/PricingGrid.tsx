@@ -1,29 +1,30 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { Button } from './Button';
+import { Modal } from '@/components/ui/Modal';
 import { Badge } from './Badge';
 import {
   billingCycles,
   pricingTiers,
   getDiscountedMonthlyTk,
   formatTk,
+  planWhatsAppHref,
   type PricingTier,
+  type PackageDetails as PackageDetailsData,
 } from '@/content/pricing';
-import { siteConfig } from '@/content/site';
+
+type PackageFeatureGroup = PackageDetailsData['featureGroups'][number];
 import { trackWhatsAppClick } from '@/lib/analytics';
 
-function waHref(tier: PricingTier, cycleLabel: string, monthlyTk: number) {
-  const text = encodeURIComponent(
-    `Hello DataNest BD, I want to get started with the ${tier.name} WhatsApp API plan (${cycleLabel}, ${formatTk(monthlyTk)}/mo + ${formatTk(tier.setupFeeTk)} one-time setup). Please schedule an online consultation via Google Meet/Zoom.`
-  );
-  return `${siteConfig.contact.whatsappUrl}?text=${text}`;
-}
+const waHref = planWhatsAppHref;
 
 export function PricingGrid() {
   const [cycleId, setCycleId] = useState(billingCycles[0].id);
   const cycle = billingCycles.find((c) => c.id === cycleId) ?? billingCycles[0];
+  const [detailsTierId, setDetailsTierId] = useState<string | null>(null);
+  const detailsTier = pricingTiers.find((t) => t.id === detailsTierId) ?? null;
 
   return (
     <div>
@@ -122,19 +123,260 @@ export function PricingGrid() {
                 {tier.idealFor}
               </p>
 
-              <Button
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => trackWhatsAppClick(`pricing-${tier.id}`)}
-                variant={tier.highlighted ? 'primary' : 'secondary'}
-                className="mt-6 w-full"
-              >
-                {tier.ctaText}
-              </Button>
+              <div className="mt-6 flex flex-col gap-2.5">
+                <Button
+                  variant="secondary"
+                  className="w-full"
+                  aria-haspopup="dialog"
+                  onClick={() => setDetailsTierId(tier.id)}
+                >
+                  View Details
+                </Button>
+                <Button
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackWhatsAppClick(`pricing-${tier.id}`)}
+                  variant={tier.highlighted ? 'primary' : 'secondary'}
+                  className="w-full"
+                >
+                  {tier.ctaText}
+                </Button>
+              </div>
             </div>
           );
         })}
+      </div>
+
+      <Modal open={detailsTier !== null} onClose={() => setDetailsTierId(null)} labelledBy="pricing-details-title">
+        {detailsTier && (
+          <PackageDetails
+            tier={detailsTier}
+            cycleLabel={cycle.label}
+            discountedMonthly={getDiscountedMonthlyTk(detailsTier.monthlyPriceTk, cycle.discountPct)}
+            onClose={() => setDetailsTierId(null)}
+          />
+        )}
+      </Modal>
+    </div>
+  );
+}
+
+
+function SectionHeading({ children }: { children: React.ReactNode }) {
+  return (
+    <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--ds-text-muted)] font-[family-name:var(--font-body)]">
+      {children}
+    </h3>
+  );
+}
+
+function FeatureGroups({ groups, compact = false }: { groups: PackageFeatureGroup[]; compact?: boolean }) {
+  return (
+    <div className={`mt-3 grid sm:grid-cols-2 ${compact ? 'gap-x-8 gap-y-4' : 'gap-x-8 gap-y-6'}`}>
+      {groups.map((group) => (
+        <div key={group.title}>
+          <h4
+            className={`border-b border-[var(--ds-border)] font-bold font-[family-name:var(--font-body)] ${
+              compact ? 'pb-1.5 text-xs text-[var(--ds-text-secondary)]' : 'pb-2 text-sm text-[var(--ds-text-primary)]'
+            }`}
+          >
+            {group.title}
+          </h4>
+          <ul className={compact ? 'mt-2 space-y-1.5' : 'mt-3 space-y-2'}>
+            {group.items.map((item) => (
+              <li
+                key={item}
+                className={`flex items-start gap-2.5 leading-snug font-[family-name:var(--font-body)] ${
+                  compact ? 'text-xs text-[var(--ds-text-muted)]' : 'text-sm text-[var(--ds-text-secondary)]'
+                }`}
+              >
+                <Check
+                  className={`mt-0.5 shrink-0 text-[var(--brand)] ${compact ? 'h-3.5 w-3.5' : 'h-4 w-4'}`}
+                  aria-hidden="true"
+                />
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PackageDetails({
+  tier,
+  cycleLabel,
+  discountedMonthly,
+  onClose,
+}: {
+  tier: PricingTier;
+  cycleLabel: string;
+  discountedMonthly: number;
+  onClose: () => void;
+}) {
+  const details = tier.details;
+  // Every lower plan this one builds on, nearest first (Elite → Growth → Starter).
+  const inheritedPlans: PricingTier[] = [];
+  for (
+    let id = details?.buildsOnPlanId;
+    id && !inheritedPlans.some((p) => p.id === id);
+    id = inheritedPlans[inheritedPlans.length - 1].details?.buildsOnPlanId
+  ) {
+    const plan = pricingTiers.find((t) => t.id === id);
+    if (!plan) break;
+    inheritedPlans.push(plan);
+  }
+  const basePlan = inheritedPlans[0] ?? null;
+
+  return (
+    <div className="flex min-h-full items-center justify-center p-3 sm:p-6">
+      <div className="ds-root ds-card relative w-full max-w-3xl rounded-2xl">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close package details"
+          className="ds-focus-ring absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-full text-[var(--ds-text-muted)] transition-colors hover:text-[var(--ds-text-primary)]"
+        >
+          <X className="h-5 w-5" aria-hidden="true" />
+        </button>
+
+        {/* Header: plan identity on the left, price on the right. */}
+        <header className="flex flex-col gap-5 border-b border-[var(--ds-border)] p-6 pr-14 sm:flex-row sm:items-end sm:justify-between sm:p-8 sm:pr-16">
+          <div>
+            <div className="flex items-center gap-2">
+              <h2
+                id="pricing-details-title"
+                className="text-2xl font-bold text-[var(--ds-text-primary)] font-[family-name:var(--font-body)]"
+              >
+                {tier.name}
+              </h2>
+              {tier.badge && <Badge>{tier.badge}</Badge>}
+            </div>
+            <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-[var(--ds-text-secondary)] font-[family-name:var(--font-body)]">
+              {tier.idealFor}
+            </p>
+          </div>
+          <div className="shrink-0 sm:text-right">
+            <div className="flex items-baseline gap-1.5 sm:justify-end">
+              <span className="text-3xl font-extrabold text-[var(--ds-text-primary)] font-[family-name:var(--font-body)]">
+                {formatTk(discountedMonthly)}
+              </span>
+              <span className="text-xs font-semibold text-[var(--ds-text-muted)] font-[family-name:var(--font-body)]">
+                / month
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-[var(--ds-text-muted)] font-[family-name:var(--font-body)]">
+              {cycleLabel} billing ·{' '}
+              <span className="font-semibold text-[var(--brand-hover)]">{formatTk(tier.setupFeeTk)} one-time setup</span>
+            </p>
+          </div>
+        </header>
+
+        {details ? (
+          <div className="space-y-7 p-6 sm:p-8">
+            {details.highlight && (
+              <p className="flex items-center gap-2.5 rounded-xl border border-[var(--brand-65)] bg-[var(--brand-12)] px-4 py-3 text-sm font-semibold text-[var(--ds-text-primary)] font-[family-name:var(--font-body)]">
+                <Check className="h-4 w-4 shrink-0 text-[var(--brand)]" aria-hidden="true" />
+                {details.highlight}
+              </p>
+            )}
+
+            <section aria-labelledby="pricing-details-limits">
+              <SectionHeading>
+                <span id="pricing-details-limits">Plan limits</span>
+              </SectionHeading>
+              <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {details.limits.map((limit) => (
+                  <div key={limit.label} className="ds-glass flex flex-col-reverse rounded-xl px-4 py-3">
+                    <dt className="text-xs leading-snug text-[var(--ds-text-secondary)] font-[family-name:var(--font-body)]">
+                      {limit.label}
+                    </dt>
+                    <dd className="text-xl font-extrabold text-[var(--ds-text-primary)] font-[family-name:var(--font-body)]">
+                      {limit.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+
+            <section aria-labelledby="pricing-details-channels">
+              <SectionHeading>
+                <span id="pricing-details-channels">Channels</span>
+              </SectionHeading>
+              <ul className="mt-3 flex flex-wrap gap-2">
+                {details.channels.map((channel) => (
+                  <li
+                    key={channel.name}
+                    className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold font-[family-name:var(--font-body)] ${
+                      channel.included
+                        ? 'border-[var(--brand-65)] text-[var(--ds-text-primary)]'
+                        : 'border-[var(--ds-border)] text-[var(--ds-text-muted)]'
+                    }`}
+                  >
+                    {channel.included ? (
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[var(--brand)]" aria-hidden="true" />
+                    ) : (
+                      <X className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    )}
+                    {channel.name}
+                    {!channel.included && <span className="sr-only">, not in this plan</span>}
+                  </li>
+                ))}
+              </ul>
+              {details.channelsNote && (
+                <p className="mt-2.5 text-xs text-[var(--ds-text-muted)] font-[family-name:var(--font-body)]">
+                  {details.channelsNote}
+                </p>
+              )}
+            </section>
+
+            <section aria-labelledby="pricing-details-features">
+              <SectionHeading>
+                <span id="pricing-details-features">
+                  {basePlan ? `Everything in ${basePlan.name}, plus` : 'What’s included'}
+                </span>
+              </SectionHeading>
+              <FeatureGroups groups={details.featureGroups} />
+            </section>
+
+            {inheritedPlans.length > 0 && (
+              <div className="space-y-6 rounded-xl border border-[var(--ds-border)] p-5">
+                {inheritedPlans.map(
+                  (plan) =>
+                    plan.details && (
+                      <section key={plan.id} aria-labelledby={`pricing-details-from-${plan.id}`}>
+                        <SectionHeading>
+                          <span id={`pricing-details-from-${plan.id}`}>Also included from {plan.name}</span>
+                        </SectionHeading>
+                        <FeatureGroups groups={plan.details.featureGroups} compact />
+                      </section>
+                    )
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+          <p className="p-6 text-sm leading-relaxed text-[var(--ds-text-secondary)] sm:p-8 font-[family-name:var(--font-body)]">
+            {tier.tagline}
+          </p>
+        )}
+
+        <footer className="flex flex-col-reverse gap-3 border-t border-[var(--ds-border)] p-6 sm:flex-row sm:items-center sm:justify-end sm:p-8">
+          <Button variant="ghost" onClick={onClose} className="w-full sm:w-auto">
+            Close
+          </Button>
+          <Button
+            href={waHref(tier, cycleLabel, discountedMonthly)}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => trackWhatsAppClick(`pricing-details-${tier.id}`)}
+            className="w-full sm:w-auto"
+          >
+            {tier.ctaText}
+          </Button>
+        </footer>
       </div>
     </div>
   );

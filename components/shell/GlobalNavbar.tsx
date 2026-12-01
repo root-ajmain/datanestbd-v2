@@ -62,7 +62,7 @@ export function GlobalNavbar() {
             aria-current={pathname === '/pricing' ? 'page' : undefined}
             className={navLinkClass}
           >
-            <span aria-label="WhatsApp Business API & Pricing">API &amp; Pricing</span>
+            WhatsApp API Pricing
           </Link>
           <Link
             href="/services"

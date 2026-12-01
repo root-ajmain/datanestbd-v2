@@ -25,3 +25,6 @@ window.matchMedia = (query) => {
 // while leaving native focus trapping and viewport layout to browser verification.
 HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
 HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
+
+// jsdom does not implement layout; dropdowns call this to keep the active option visible.
+if (!window.HTMLElement.prototype.scrollIntoView) window.HTMLElement.prototype.scrollIntoView = () => {};

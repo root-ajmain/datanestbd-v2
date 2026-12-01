@@ -1,5 +1,6 @@
 node_modules/
 .next/
+.next-verify/
 .next-static-export/
 .next-static-export-*/
 .next-seo-review/
