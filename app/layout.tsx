@@ -7,6 +7,7 @@ import { MetaPixel } from '@/components/analytics/MetaPixel';
 import { siteConfig } from '@/content/site';
 import { getOrganizationJsonLd, getWebsiteJsonLd, jsonLdString } from '@/lib/seo';
 import { fontVariables } from '@/lib/fonts';
+import { ogImage } from '@/lib/page-metadata';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.canonicalOrigin),
@@ -26,11 +27,13 @@ export const metadata: Metadata = {
     siteName: siteConfig.name,
     locale: 'en_US',
     type: 'website',
+    images: [ogImage],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'DataNest BD | WhatsApp API, AI & Web Development',
     description: siteConfig.descriptor,
+    images: [ogImage.url],
   },
   robots: {
     index: true,

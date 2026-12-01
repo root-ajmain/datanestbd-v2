@@ -9,6 +9,7 @@ import { siteConfig } from '@/content/site';
 import { projects } from '@/content/projects';
 import { BrandLogoMotion } from '@/components/design-system/BrandLogoMotion';
 import { Reveal } from '@/components/design-system/Reveal';
+import { HomeFeatureSection } from './HomeFeatureSection';
 
 const chapters = [
   { label: 'The everyday reality', title: 'You built a business.\nThen became its busiest person.', description: 'The messages keep coming. Orders live in spreadsheets. Your team waits for answers only you have. Growth should feel like progress, not a longer to-do list.', items: ['Customer questions get buried', 'The same data, entered again', 'Too much depends on you'] },
@@ -80,6 +81,7 @@ export function GrowthExperience() {
       ].map((item, i) => <Reveal key={item.number} variant="scale" delay={Math.min(i, 3) * 0.08}><Link href={item.href} className="solution-card" data-accent={item.accent}><span className="solution-glow" aria-hidden="true" /><span className="solution-ghost-number" aria-hidden="true">{item.number}</span><div className="solution-top"><span className="solution-icon"><item.icon size={21} strokeWidth={1.6} /></span><span className="solution-index">{item.number}</span></div><div className="solution-code" aria-hidden="true"><span>›</span> {item.code}<i /></div><span className="eyebrow">{item.label}</span><h3>{item.title}</h3><p>{item.text}</p><span className="solution-arrow"><ArrowUpRight size={18} /></span></Link></Reveal>)}</div>
       <p className="policy-note">Official WhatsApp infrastructure still follows Meta’s rules. Opt-in, approved templates, account quality, and applicable messaging fees remain part of every implementation. <Link href="/pricing">Explore pricing and boundaries <ArrowRight size={13} /></Link></p>
     </section>
+    <HomeFeatureSection />
     <section className="reference-section" id="work"><div className="section-intro"><div><span className="eyebrow">From possibility to a plan</span><h2>See what connected<br />could look like.</h2></div><Link href="/work" className="story-link">Explore our reference work <ArrowUpRight size={18} /></Link></div><div className="reference-list">{projects.slice(0, 3).map((project, i) => <Reveal key={project.id} delay={Math.min(i, 3) * 0.06}><Link href={`/work/${project.slug}`}><span className="reference-index">0{i + 1}</span><div><small>{project.category} · Illustrative architecture</small><h3>{project.title}</h3></div><ArrowUpRight size={25} /></Link></Reveal>)}</div></section>
     <Reveal>
     <section className="partnership-section" id="about"><span className="eyebrow">A shared direction</span><h2>Your business knowledge.<br />Our technical craft.<br /><span>Better, together.</span></h2><p>Our vision is simple: smoother operations, fewer daily roadblocks, and technology that helps business owners move forward. We listen, build, and help you take the next step.</p><Link href="/about" className="premium-button">Meet your technology partner <ArrowUpRight size={18} /></Link><div className="partnership-orbit" aria-hidden="true"><span>YOU</span><span>DataNest</span></div></section>

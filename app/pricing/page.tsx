@@ -6,7 +6,11 @@ import { Display } from '@/components/design-system/Heading';
 import { Badge } from '@/components/design-system/Badge';
 import { PricingGrid } from '@/components/design-system/PricingGrid';
 import { IncludedShowcase } from '@/components/design-system/IncludedShowcase';
+import { MetaFeesSection } from '@/components/design-system/MetaFeesSection';
+import { PlanComparison } from '@/components/design-system/PlanComparison';
+import { DiscountPopup } from '@/components/design-system/DiscountPopup';
 import { PlatformFeatureGrid } from '@/components/design-system/PlatformFeatureGrid';
+import { SolutionsSection } from '@/components/design-system/SolutionsSection';
 import { Reveal } from '@/components/design-system/Reveal';
 import { siteConfig } from '@/content/site';
 import { WhatsAppLink } from '@/components/analytics/WhatsAppLink';
@@ -19,6 +23,7 @@ export default function PricingPage() {
   return (
     <AppShell>
       <TrackViewContent contentName="WhatsApp API pricing" />
+      <DiscountPopup />
       <div className="ds-root space-y-14 py-6">
         {/* Header */}
         <section className="space-y-5 text-center">
@@ -70,12 +75,25 @@ export default function PricingPage() {
           <PlatformFeatureGrid />
         </Reveal>
 
+        {/* Solutions: who it's for, by team and industry */}
+        <SolutionsSection />
+
         {/* Pricing Grid */}
         <section>
           <Reveal>
             <PricingGrid />
           </Reveal>
         </section>
+
+        {/* Full feature-by-feature plan comparison */}
+        <Reveal>
+          <PlanComparison />
+        </Reveal>
+
+        {/* Meta's per-message fees + markup comparison */}
+        <Reveal>
+          <MetaFeesSection />
+        </Reveal>
 
         {/* Included-in-every-plan showcase */}
         <Reveal>

@@ -2,6 +2,7 @@ import { MetadataRoute } from 'next';
 import { siteConfig } from '@/content/site';
 import { services } from '@/content/services';
 import { projects } from '@/content/projects';
+import { solutionPages } from '@/content/solution-pages';
 
 export const dynamic = 'force-static';
 
@@ -12,6 +13,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: `${origin}/`, lastModified: lastMod, changeFrequency: 'weekly', priority: 1.0 },
     { url: `${origin}/pricing`, lastModified: lastMod, changeFrequency: 'weekly', priority: 0.95 },
+    { url: `${origin}/solutions/marketing`, lastModified: lastMod, changeFrequency: 'monthly', priority: 0.8 },
+    ...solutionPages.map((p) => ({
+      url: `${origin}/solutions/${p.slug}`,
+      lastModified: lastMod,
+      changeFrequency: 'monthly' as const,
+      priority: 0.75,
+    })),
     { url: `${origin}/services`, lastModified: lastMod, changeFrequency: 'weekly', priority: 0.9 },
     { url: `${origin}/work`, lastModified: lastMod, changeFrequency: 'weekly', priority: 0.8 },
     { url: `${origin}/about`, lastModified: lastMod, changeFrequency: 'monthly', priority: 0.7 },

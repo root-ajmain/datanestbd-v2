@@ -87,3 +87,27 @@ export function getBreadcrumbJsonLd(items: { name: string; item: string }[]) {
     })),
   };
 }
+
+export function getFaqJsonLd(faqs: { q: string; a: string }[]) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  };
+}
+
+/** Breadcrumb + FAQ structured data for a /solutions page. */
+export function getSolutionJsonLd(path: string, name: string, faqs: { q: string; a: string }[]) {
+  const origin = siteConfig.canonicalOrigin;
+  return [
+    getBreadcrumbJsonLd([
+      { name: 'Home', item: `${origin}/` },
+      { name, item: `${origin}${path}` },
+    ]),
+    getFaqJsonLd(faqs),
+  ];
+}

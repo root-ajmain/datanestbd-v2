@@ -1,35 +1,83 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { ArrowUpRight, ExternalLink, Globe2, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Monitor, MonitorSmartphone, Pause, Play, Smartphone, Sparkles } from 'lucide-react';
 import { motion, useScroll, useSpring, useTransform } from 'motion/react';
-import { useRef } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { hostedSites } from '@/content/hosted-sites';
 
+type View = 'both' | 'desktop' | 'mobile';
+
+const views: { id: View; label: string; icon: typeof Monitor }[] = [
+  { id: 'both', label: 'Both', icon: MonitorSmartphone },
+  { id: 'desktop', label: 'Desktop', icon: Monitor },
+  { id: 'mobile', label: 'Mobile', icon: Smartphone },
+];
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * Portfolio: an explorer of live DataNest BD sites. Pick a project from the
+ * list; its current homepage is shown in a laptop and a phone, and scrolls
+ * top to bottom on hover or with the play button.
+ */
 export function HostedSiteShowcase() {
   const sectionRef = useRef<HTMLElement>(null);
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ['start end', 'end start'],
-  });
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const { scrollYProgress } = useScroll({ target: sectionRef, offset: ['start end', 'end start'] });
   const progress = useSpring(scrollYProgress, { stiffness: 100, damping: 30, mass: 0.2 });
   const railY = useTransform(scrollYProgress, [0, 1], [-32, 32]);
+
+  const [active, setActive] = useState(0);
+  const [view, setView] = useState<View>('both');
+  const [playing, setPlaying] = useState(false);
+  const [hovering, setHovering] = useState(false);
+
+  const site = hostedSites[active];
+  const scrolling = playing || hovering;
+
+  const select = (i: number, focus = false) => {
+    const next = (i + hostedSites.length) % hostedSites.length;
+    setActive(next);
+    setPlaying(false);
+    const tab = tabRefs.current[next];
+    tab?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    if (focus) tab?.focus();
+  };
+
+  const onTabKey = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
+    const keys: Record<string, number> = {
+      ArrowDown: i + 1,
+      ArrowRight: i + 1,
+      ArrowUp: i - 1,
+      ArrowLeft: i - 1,
+      Home: 0,
+      End: hostedSites.length - 1,
+    };
+    if (e.key in keys) {
+      e.preventDefault();
+      select(keys[e.key], true);
+    }
+  };
 
   return (
     <section ref={sectionRef} className="hosted-site-showcase" aria-labelledby="hosted-sites-title">
       <div className="hosted-site-intro">
         <div>
-          <div className="hosted-site-kicker"><Sparkles size={14} aria-hidden="true" /> Live deployment index</div>
+          <div className="hosted-site-kicker">
+            <Sparkles size={14} aria-hidden="true" /> Live project explorer
+          </div>
           <h2 id="hosted-sites-title">Built, shipped, and out in the world.</h2>
           <p>
-            A moving index of the custom domains currently published through our Hostinger workspace. Open any project&apos;s live domain to explore the full, interactive experience.
+            Every site here is a live DataNest BD project on its own domain. Pick one to see its current homepage on desktop and
+            mobile, then open the live site to explore it yourself.
           </p>
         </div>
         <div className="hosted-site-rail" aria-hidden="true">
           <motion.div className="hosted-site-rail__orb" style={{ y: railY }} />
-          <span>{hostedSites.length} live domains</span>
-          <span>Custom domains only</span>
-          <span>Preview addresses excluded</span>
+          <span>{hostedSites.length} live websites</span>
+          <span>Current homepages</span>
+          <span>Hover to scroll each page</span>
         </div>
       </div>
 
@@ -37,69 +85,117 @@ export function HostedSiteShowcase() {
         <motion.div style={{ scaleX: progress }} />
       </div>
 
-      <div className="hosted-site-grid">
-        {hostedSites.map((site, index) => (
-          <motion.article
-            key={site.id}
-            className="hosted-site-card"
-            data-accent={site.accent}
-            initial={{ opacity: 0, y: 36 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.18 }}
-            transition={{ duration: 0.7, delay: Math.min(index % 3, 2) * 0.08, ease: [0.22, 1, 0.36, 1] }}
-            whileHover={{ y: -8 }}
-          >
-            <a
-              href={site.href}
-              target="_blank"
-              rel="noreferrer"
-              className="hosted-site-card__device-wrap"
-              aria-label={`Open ${site.name} (${site.domain}) in a new tab`}
+      <div className="px-explorer" data-accent={site.accent}>
+        <div className="px-list" role="tablist" aria-label="Projects" aria-orientation="vertical">
+          {hostedSites.map((s, i) => (
+            <button
+              key={s.id}
+              ref={(el) => {
+                tabRefs.current[i] = el;
+              }}
+              type="button"
+              role="tab"
+              id={`px-tab-${s.id}`}
+              aria-selected={i === active}
+              aria-controls="px-panel"
+              tabIndex={i === active ? 0 : -1}
+              data-accent={s.accent}
+              className="px-tab"
+              onClick={() => select(i)}
+              onKeyDown={(e) => onTabKey(e, i)}
             >
-              <div className="hosted-site-device" aria-hidden="true">
-                <div className="hosted-site-device__screen">
-                  <div className="hosted-site-device__browserbar">
-                    <span className="hosted-site-preview__dots"><i /><i /><i /></span>
-                    <span>{site.domain}</span>
-                    <ExternalLink size={12} />
-                  </div>
-                  <div className="hosted-site-device__canvas">
-                    <img
-                      src={site.screenshot}
-                      alt=""
-                      className="hosted-site-device__shot"
-                      loading="lazy"
-                      decoding="async"
-                    />
-                    <span className="hosted-site-device__badge">
-                      <Globe2 size={11} aria-hidden="true" />
-                      {site.previewLabel}
-                    </span>
-                    <span className="hosted-site-device__scan" />
-                  </div>
-                </div>
-                <div className="hosted-site-device__hinge" />
-                <div className="hosted-site-device__base" />
-              </div>
-              <span className="hosted-site-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-            </a>
+              <span className="px-tab__index">{pad(i + 1)}</span>
+              <span className="px-tab__text">
+                <span className="px-tab__name">{s.name}</span>
+                <span className="px-tab__category">{s.category}</span>
+              </span>
+              <ArrowRight className="px-tab__arrow" size={16} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
 
-            <div className="hosted-site-card__meta">
-              <div className="hosted-site-card__topline">
-                <span>{site.category}</span>
-                <span className="hosted-site-status hosted-site-status--live">{site.status}</span>
+        <div className="px-stage" id="px-panel" role="tabpanel" aria-labelledby={`px-tab-${site.id}`}>
+          <div className="px-toolbar">
+            <div className="px-segment" role="group" aria-label="Device">
+              {views.map(({ id, label, icon: Icon }) => (
+                <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>
+                  <Icon size={14} aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+            <button type="button" className="px-play" aria-pressed={playing} onClick={() => setPlaying((p) => !p)}>
+              {playing ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+              {playing ? 'Pause' : 'Scroll the homepage'}
+            </button>
+          </div>
+
+          <div
+            key={site.id}
+            className={`px-devices${scrolling ? ' is-scrolling' : ''}`}
+            data-view={view}
+            onMouseEnter={() => setHovering(true)}
+            onMouseLeave={() => setHovering(false)}
+          >
+            <div className="px-laptop">
+              <div className="px-bar" aria-hidden="true">
+                <span className="hosted-site-preview__dots">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span className="px-bar__url">{site.domain}</span>
               </div>
-              <h3>{site.name}</h3>
-              <p>{site.description}</p>
-              <div className="hosted-site-card__actions">
-                <a href={site.href} target="_blank" rel="noreferrer" className="hosted-site-link hosted-site-link--external">
-                  <span>Open domain</span>
-                  <ArrowUpRight size={16} aria-hidden="true" />
-                </a>
+              <div className="px-screen px-screen--desktop">
+                <img src={site.screenshots.desktop} alt={`${site.name} homepage on desktop`} decoding="async" />
               </div>
             </div>
-          </motion.article>
-        ))}
+            <div className="px-phone">
+              <div className="px-screen px-screen--mobile">
+                <img src={site.screenshots.mobile} alt={`${site.name} homepage on mobile`} decoding="async" />
+              </div>
+            </div>
+          </div>
+
+          <div key={`${site.id}-details`} className="px-details">
+            <div>
+              <div className="px-details__meta">
+                <span>{site.category}</span>
+                <span className="hosted-site-status hosted-site-status--live">Live · {site.status}</span>
+              </div>
+              <h3>{site.name}</h3>
+              <p className="px-details__tagline">“{site.tagline}”</p>
+              <p className="px-details__description">{site.description}</p>
+            </div>
+            <div className="px-details__side">
+              <ul>
+                {site.highlights.map((h) => (
+                  <li key={h}>
+                    <Check size={14} aria-hidden="true" />
+                    {h}
+                  </li>
+                ))}
+              </ul>
+              <div className="px-details__actions">
+                <a href={site.href} target="_blank" rel="noreferrer" className="px-visit">
+                  Visit {site.domain}
+                  <ArrowUpRight size={16} aria-hidden="true" />
+                </a>
+                <div className="px-pager">
+                  <button type="button" onClick={() => select(active - 1)} aria-label="Previous project">
+                    <ArrowLeft size={16} aria-hidden="true" />
+                  </button>
+                  <span aria-live="polite">
+                    {pad(active + 1)} / {pad(hostedSites.length)}
+                  </span>
+                  <button type="button" onClick={() => select(active + 1)} aria-label="Next project">
+                    <ArrowRight size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   );

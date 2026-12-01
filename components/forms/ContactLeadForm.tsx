@@ -10,10 +10,10 @@ export function ContactLeadForm() {
 
   return (
     <LeadForm
-      initialServiceId={service || 'whatsapp-starter'}
+      initialServiceId={service}
       initialPlanId={plan}
-      title="Submit WhatsApp Inquiry"
-      subtitle="Save your inquiry below, then continue in WhatsApp to review and send your prepared message."
+      title="Send us an inquiry"
+      subtitle="Pick what you need, add your name and WhatsApp number, and we’ll take it from there."
     />
   );
 }

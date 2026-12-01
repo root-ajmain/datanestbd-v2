@@ -16,7 +16,7 @@ interface DockItem {
 // Services, Portfolio, About us, Contact.
 const items: DockItem[] = [
   { label: 'Home', href: '/', icon: Home },
-  { label: 'Pricing', href: '/pricing', icon: MessageSquare },
+  { label: 'WhatsApp API Pricing', href: '/pricing', icon: MessageSquare },
   { label: 'Services', href: '/services', icon: Layers },
   { label: 'Work', href: '/work', icon: Briefcase },
   { label: 'About', href: '/about', icon: Users },
@@ -66,7 +66,7 @@ export function MobileBottomTabs() {
               >
                 <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
               </span>
-              {label}
+              <span className="text-center leading-tight">{label}</span>
             </Link>
           );
         })}
